@@ -47,6 +47,7 @@
     <div class="hud rounded-2xl px-3.5 py-2 text-amber-100 pointer-events-auto">
       <div class="text-xs text-amber-300 font-bold">當前地區</div>
       <div id="mapNameLabel" class="font-black text-base sm:text-lg leading-tight">魔法寵物校園</div>
+      <div id="questStatusLabel" class="text-[11px] text-emerald-200 font-bold mt-0.5">未接取委託</div>
     </div>
 
     <div class="flex flex-col items-end gap-2 pointer-events-auto">
@@ -63,6 +64,29 @@
       <!-- 小地圖 -->
       <div class="hud rounded-xl p-1 hidden sm:block">
         <canvas id="minimap" width="144" height="96" class="rounded-lg block bg-[#111827]"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 星露谷式 NPC 對話框 -->
+  <div id="dialogueModal" class="fixed inset-0 z-40 hidden items-end justify-center p-2 sm:p-5 bg-black/40 backdrop-blur-[2px]">
+    <div class="parchment w-full max-w-2xl rounded-3xl p-4 sm:p-5 relative">
+      <button id="closeDialogueBtn" class="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-red-700 hover:bg-red-600 text-white font-black border-2 border-amber-200 shadow-lg flex items-center justify-center">✕</button>
+      <div class="flex flex-col sm:flex-row gap-3 sm:gap-5 items-stretch">
+        <div class="flex sm:flex-col items-center justify-start sm:justify-center gap-3 sm:gap-2 sm:w-32 shrink-0 bg-[#ead2a2] border-2 border-[#a8753c] rounded-2xl p-2.5">
+          <div id="dlgAvatar" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl border-2 border-amber-700 flex items-center justify-center text-3xl sm:text-4xl shadow-inner bg-slate-800 text-white shrink-0">🧙</div>
+          <div class="text-left sm:text-center">
+            <div id="dlgName" class="font-black text-base text-[#4a280a] leading-tight">NPC</div>
+            <div id="dlgRole" class="text-xs font-bold text-[#7c4d1f] mt-0.5">角色</div>
+          </div>
+        </div>
+        <div class="flex-1 flex flex-col justify-between gap-3">
+          <div id="dlgText" class="text-sm sm:text-base font-bold text-[#2e1808] leading-relaxed bg-white/70 border border-[#d6b37f] rounded-2xl p-3.5 min-h-[84px]"></div>
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <button id="dlgCancelBtn" class="rounded-xl px-4 py-2 text-xs sm:text-sm font-black bg-amber-900/15 hover:bg-amber-900/25 text-[#4a280a]">遲啲先</button>
+            <button id="dlgActionBtn" class="btn-gold rounded-xl px-5 py-2 text-xs sm:text-sm font-black">確定</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -88,7 +112,7 @@
       campus: {
         id: 'campus', name: '魔法寵物校園（主世界）', w: 1800, h: 1200,
         bg: '#3b7a57', floor: '#4f916a', accent: '#fde68a',
-        spawn: { x: 900, y: 600 },
+        spawn: { x: 900, y: 700 },
         portals: [
           { x: 320, y: 260, label: '烈焰火山', target: 'volcano', tx: 800, ty: 860, color: '#ef4444' },
           { x: 640, y: 220, label: '翠綠大草原', target: 'grassland', tx: 800, ty: 860, color: '#22c55e' },
@@ -99,27 +123,68 @@
           { x: 1480, y: 920, label: '妖怪之地', target: 'yokai', tx: 800, ty: 860, color: '#a855f7' }
         ],
         npcs: [
-          // 7 位地區任務老師（散佈主地圖不同角落）
-          { x: 430,  y: 360, name: '火炎老師', role: '烈焰火山委託', targetMap: 'volcano',   gem: 'fire',  color: '#ef4444' },
-          { x: 720,  y: 330, name: '青草老師', role: '翠綠大草原委託', targetMap: 'grassland', gem: 'grass', color: '#22c55e' },
-          { x: 1080, y: 330, name: '寒冰老師', role: '冰封之地委託', targetMap: 'glacier',   gem: 'ice',   color: '#38bdf8' },
-          { x: 1380, y: 380, name: '聖光老師', role: '皇家城堡委託', targetMap: 'castle',    gem: 'light', color: '#f59e0b' },
-          { x: 450,  y: 840, name: '巨石老師', role: '巨人國委託', targetMap: 'giant',     gem: 'rock',  color: '#ea580c' },
-          { x: 900,  y: 860, name: '鍛造老師', role: '矮人國委託', targetMap: 'dwarf',     gem: 'gold',  color: '#eab308' },
-          { x: 1360, y: 840, name: '幽影老師', role: '妖怪之地委託', targetMap: 'yokai',     gem: 'dark',  color: '#a855f7' },
-
+          // 主地圖中央：魔法聖殿（遊戲結局入口）
+          {
+            x: 900, y: 540, name: '魔法聖殿', role: '前往對戰境地（結局）',
+            icon: '🏛️', color: '#fde047', actionType: 'sanctuary',
+            greeting: '你已經感受到魔法聖殿嘅召喚喇！只要準備好你最後換嘅服裝同升級咗嘅魔法寵物，就可以踏入神秘裂隙前往「對戰境地」。確定要出發嗎？'
+          },
+          // 7 位地區任務老師（各自有獨特個性與對白）
+          {
+            x: 430, y: 360, name: '火炎老師', role: '烈焰火山委託（火屬性）',
+            targetMap: 'volcano', gem: 'fire', color: '#ef4444', icon: '🔥', actionType: 'quest',
+            greeting: '喂！新生！我隻熔岩獸係全校最襟打嘅！想變勁就即刻衝入烈焰火山，答啱問題拎齊「火寶石」返嚟搵我！'
+          },
+          {
+            x: 720, y: 330, name: '青草老師', role: '翠綠大草原委託（草屬性）',
+            targetMap: 'grassland', gem: 'grass', color: '#22c55e', icon: '🌿', actionType: 'quest',
+            greeting: '慢慢嚟唔使急～翠綠大草原嘅花草會陪住你。入去細心讀題，收集「草寶石」返嚟幫你嘅寵物成長啦。'
+          },
+          {
+            x: 1080, y: 330, name: '寒冰老師', role: '冰封之地委託（冰屬性）',
+            targetMap: 'glacier', gem: 'ice', color: '#38bdf8', icon: '❄️', actionType: 'quest',
+            greeting: '冷靜，睇清每個字眼。冰封之地考驗細心，帶「冰寶石」返嚟先有資格升級你嘅夥伴。'
+          },
+          {
+            x: 1380, y: 380, name: '聖光老師', role: '皇家城堡委託（光屬性）',
+            targetMap: 'castle', gem: 'light', color: '#f59e0b', icon: '✨', actionType: 'quest',
+            greeting: '歡迎，勇敢嘅魔法學徒！皇家城堡正等緊你以正大光明嘅智慧，帶返閃耀嘅「光寶石」。'
+          },
+          {
+            x: 450, y: 840, name: '巨石老師', role: '巨人國委託（岩屬性）',
+            targetMap: 'giant', gem: 'rock', color: '#ea580c', icon: '🗿', actionType: 'quest',
+            greeting: '哈哈！基礎打得穩，隻寵物先升到最強！去巨人國歷練一下，拎啲「岩寶石」返嚟喇！'
+          },
+          {
+            x: 900, y: 860, name: '鍛造老師', role: '矮人國委託（金屬性）',
+            targetMap: 'dwarf', gem: 'gold', color: '#eab308', icon: '⛏️', actionType: 'quest',
+            greeting: '我最睇唔順眼錯別字同甩標點！去矮人國磨練好你嘅細節功夫，再拎「金寶石」返嚟搵我！'
+          },
+          {
+            x: 1360, y: 840, name: '幽影老師', role: '妖怪之地委託（暗屬性）',
+            targetMap: 'yokai', gem: 'dark', color: '#a855f7', icon: '🔮', actionType: 'quest',
+            greeting: '嘿嘿……敢唔敢入妖怪之地？啲問題鍾意打啞謎㗎，唔好俾佢哋考起呀，帶「暗寶石」返嚟。'
+          },
           // 校園功能建築／NPC
-          { x: 760,  y: 600, name: '寵物兌換站', role: '用寶石換取寵物' },
-          { x: 1040, y: 600, name: '校園服裝店', role: '購買新服裝造型' }
+          {
+            x: 720, y: 620, name: '寵物兌換站', role: '用寶石換取及升級寵物',
+            icon: '🐾', actionType: 'shop',
+            greeting: '歡迎嚟到寵物兌換站！你集齊各屬性寶石之後，就可以喺度幫你嘅魔法寵物升級或者換新夥伴！（升級介面準備接入中）'
+          },
+          {
+            x: 1080, y: 620, name: '校園服裝店', role: '購買新服裝造型',
+            icon: '👗', actionType: 'outfit',
+            greeting: '仲著緊普通校服？儲多啲寶石嚟揀返套型爆嘅魔法服裝，著住去魔法聖殿啦！（服裝系統準備接入中）'
+          }
         ]
       },
-      volcano:   { id: 'volcano',   name: '烈焰火山',   w: 1600, h: 1000, bg: '#4a1d1f', floor: '#692a2c', accent: '#fb923c', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 320, ty: 340, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '火山守衛（待接題庫）', gem: 'fire' }] },
-      grassland: { id: 'grassland', name: '翠綠大草原', w: 1600, h: 1000, bg: '#2f6f3e', floor: '#469658', accent: '#86efac', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 640, ty: 300, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '草原精靈（待接題庫）', gem: 'grass' }] },
-      glacier:   { id: 'glacier',   name: '冰封之地',   w: 1600, h: 1000, bg: '#1e3a5f', floor: '#38bdf8', accent: '#e0f2fe', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 960, ty: 300, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '冰霜法師（待接題庫）', gem: 'ice' }] },
-      castle:    { id: 'castle',    name: '皇家城堡',   w: 1600, h: 1000, bg: '#4c3a2c', floor: '#7c6248', accent: '#fde68a', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 1280, ty: 300, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '城堡騎士（待接題庫）', gem: 'light' }] },
-      giant:     { id: 'giant',     name: '巨人國',     w: 1600, h: 1000, bg: '#4f3b28', floor: '#75583d', accent: '#fdba74', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 320, ty: 840, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '巨人長老（待接題庫）', gem: 'rock' }] },
-      dwarf:     { id: 'dwarf',     name: '矮人國',     w: 1600, h: 1000, bg: '#3b3524', floor: '#5c5236', accent: '#fef08a', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 900, ty: 880, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '矮人鐵匠（待接題庫）', gem: 'gold' }] },
-      yokai:     { id: 'yokai',     name: '妖怪之地',   w: 1600, h: 1000, bg: '#2e1a47', floor: '#4c2c73', accent: '#d8b4fe', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 1480, ty: 840, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '神秘妖怪（待接題庫）', gem: 'dark' }] }
+      volcano:   { id: 'volcano',   name: '烈焰火山',   w: 1600, h: 1000, bg: '#4a1d1f', floor: '#692a2c', accent: '#fb923c', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 320, ty: 340, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '火山守衛', role: '火屬性試煉', gem: 'fire', icon: '🔥', color: '#ef4444', actionType: 'sub_gem', greeting: '轟隆！歡迎嚟到烈焰火山！答啱試煉題目就可以攞走「火寶石」。（題庫即將接入，先送你 1 粒測試！）' }] },
+      grassland: { id: 'grassland', name: '翠綠大草原', w: 1600, h: 1000, bg: '#2f6f3e', floor: '#469658', accent: '#86efac', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 640, ty: 300, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '草原精靈', role: '草屬性試煉', gem: 'grass', icon: '🌿', color: '#22c55e', actionType: 'sub_gem', greeting: '你聽唔聽到微風吹過草地嘅聲？試下完成試煉攞「草寶石」啦！（先送你 1 粒測試！）' }] },
+      glacier:   { id: 'glacier',   name: '冰封之地',   w: 1600, h: 1000, bg: '#1e3a5f', floor: '#38bdf8', accent: '#e0f2fe', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 960, ty: 300, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '冰霜法師', role: '冰屬性試煉', gem: 'ice', icon: '❄️', color: '#38bdf8', actionType: 'sub_gem', greeting: '喺呢度唔可以心急，睇清題目先作答。「冰寶石」就喺我手上。（先送你 1 粒測試！）' }] },
+      castle:    { id: 'castle',    name: '皇家城堡',   w: 1600, h: 1000, bg: '#4c3a2c', floor: '#7c6248', accent: '#fde68a', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 1280, ty: 300, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '城堡騎士', role: '光屬性試煉', gem: 'light', icon: '✨', color: '#f59e0b', actionType: 'sub_gem', greeting: '年輕嘅魔法師，準備好接受皇家城堡嘅考驗未？「光寶石」屬於有智慧嘅人！（先送你 1 粒測試！）' }] },
+      giant:     { id: 'giant',     name: '巨人國',     w: 1600, h: 1000, bg: '#4f3b28', floor: '#75583d', accent: '#fdba74', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 320, ty: 840, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '巨人長老', role: '岩屬性試煉', gem: 'rock', icon: '🗿', color: '#ea580c', actionType: 'sub_gem', greeting: '嘩哈哈！嚟到巨人國唔使驚，只要根基穩陣，就可以帶走「岩寶石」！（先送你 1 粒測試！）' }] },
+      dwarf:     { id: 'dwarf',     name: '矮人國',     w: 1600, h: 1000, bg: '#3b3524', floor: '#5c5236', accent: '#fef08a', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 900, ty: 880, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '矮人鐵匠', role: '金屬性試煉', gem: 'gold', icon: '⛏️', color: '#eab308', actionType: 'sub_gem', greeting: '我日日打鐵最講究細節！答得出我啲試煉，呢粒「金寶石」就係你嘅！（先送你 1 粒測試！）' }] },
+      yokai:     { id: 'yokai',     name: '妖怪之地',   w: 1600, h: 1000, bg: '#2e1a47', floor: '#4c2c73', accent: '#d8b4fe', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 1480, ty: 840, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '神秘妖怪', role: '暗屬性試煉', gem: 'dark', icon: '🔮', color: '#a855f7', actionType: 'sub_gem', greeting: '嘻嘻……終於有人行到嚟妖怪之地啦！「暗寶石」唔係咁易拎㗎～（先送你 1 粒測試！）' }] }
     };
 
     const canvas = document.getElementById('gameCanvas');
@@ -129,8 +194,11 @@
 
     const state = {
       started: false,
+      dialogueOpen: false,
+      cutsceneOpen: false,
       mapId: 'campus',
-      player: { x: 900, y: 600, speed: 290 },
+      player: { x: 900, y: 700, speed: 290, outfitName: '魔法校園標準校服' },
+      pet: { name: '烈焰幼龍', lv: 1, color: '#38bdf8' },
       cam: { x: 0, y: 0 },
       gems: { fire: 0, grass: 0, ice: 0, light: 0, rock: 0, gold: 0, dark: 0 },
       activeQuest: null,
@@ -155,7 +223,7 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.add('hidden'), 2000);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2400);
     }
 
     function updateGemHUD() {
@@ -169,16 +237,142 @@
       state.transition = { active: true, phase: 'out', alpha: 0, target, tx, ty };
     }
 
-    function interact() {
-      if (!state.nearbyNpc) return;
-      const n = state.nearbyNpc;
-      if (n.gem) {
-        state.activeQuest = { teacher: n.name, targetMap: n.targetMap, gem: n.gem };
-        showToast(`📜 已接取「${n.name}」委託：前往${MAPS[n.targetMap].name}收集寶石！`);
-      } else {
-        showToast(`💬 ${n.name}：${n.role}（功能待接入）`);
-      }
+    function closeDialogue() {
+      state.dialogueOpen = false;
+      const modal = document.getElementById('dialogueModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
+
+    function openDialogue(npc) {
+      state.dialogueOpen = true;
+      document.getElementById('dlgAvatar').textContent = npc.icon || '🧙';
+      document.getElementById('dlgAvatar').style.borderColor = npc.color || '#d4af37';
+      document.getElementById('dlgName').textContent = npc.name;
+      document.getElementById('dlgRole').textContent = npc.role || '';
+      document.getElementById('dlgText').textContent = npc.greeting || '你好呀，小魔法師！';
+
+      const actionBtn = document.getElementById('dlgActionBtn');
+      if (npc.actionType === 'sanctuary') {
+        actionBtn.textContent = '前往對戰境地';
+      } else if (npc.actionType === 'quest') {
+        actionBtn.textContent = '接受委託';
+      } else if (npc.actionType === 'sub_gem') {
+        actionBtn.textContent = '領取測試寶石';
+      } else {
+        actionBtn.textContent = '知道了';
+      }
+
+      actionBtn.onclick = () => {
+        closeDialogue();
+        if (npc.actionType === 'sanctuary') {
+          playEndingCutscene({
+            outfitName: state.player.outfitName,
+            petName: state.pet.name,
+            petLv: state.pet.lv,
+            arenaUrl: '' // 日後填入你另一隻對戰遊戲嘅 GitHub Pages 網址
+          });
+        } else if (npc.actionType === 'quest') {
+          state.activeQuest = { teacher: npc.name, targetMap: npc.targetMap, gem: npc.gem };
+          document.getElementById('questStatusLabel').textContent = `委託：${MAPS[npc.targetMap].name}`;
+          showToast(`📜 已接取「${npc.name}」委託！`);
+        } else if (npc.actionType === 'sub_gem' && npc.gem) {
+          state.gems[npc.gem]++;
+          state.pet.lv++;
+          updateGemHUD();
+          showToast(`✨ 獲得 1 粒屬性寶石！${state.pet.name} 升到 Lv.${state.pet.lv}！`);
+        }
+      };
+
+      const modal = document.getElementById('dialogueModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function interact() {
+      if (state.dialogueOpen || state.cutsceneOpen || !state.nearbyNpc) return;
+      openDialogue(state.nearbyNpc);
+    }
+
+    // 結局過場動畫：玩家著住最終服裝＋升級寵物行入神秘裂隙 → 黑幕「待續」
+    function playEndingCutscene({ outfitName, petName, petLv, arenaUrl }) {
+      state.cutsceneOpen = true;
+      const overlay = document.createElement('div');
+      overlay.id = 'endingCutscene';
+      overlay.className = 'fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#090814] text-amber-100 transition-opacity duration-1000';
+      overlay.style.opacity = '0';
+      overlay.innerHTML = `
+        <canvas id="endingCanvas" class="w-full h-full block"></canvas>
+        <div id="toBeContinuedBox" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-black/95 gap-5 px-4 text-center">
+          <div class="text-4xl sm:text-6xl font-black tracking-[0.35em] text-amber-200">待續</div>
+          <div class="text-xs sm:text-sm text-amber-100/75">最終服裝：${outfitName}　・　出戰寵物：${petName}（Lv.${petLv}）</div>
+          <div class="flex flex-wrap justify-center gap-3 mt-2">
+            ${arenaUrl ? `<a href="${arenaUrl}" target="_blank" rel="noopener" class="btn-gold rounded-2xl px-6 py-2.5 text-sm font-black">前往對戰境地</a>` : ''}
+            <button id="backToCampusBtn" class="hud rounded-2xl px-6 py-2.5 text-sm font-black text-amber-200">返回校園</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      requestAnimationFrame(() => { overlay.style.opacity = '1'; });
+
+      const ec = document.getElementById('endingCanvas');
+      const ectx = ec.getContext('2d');
+      ec.width = innerWidth;
+      ec.height = innerHeight;
+
+      let t = 0;
+      let rafId = 0;
+      function step() {
+        t += 0.016;
+        ectx.clearRect(0, 0, ec.width, ec.height);
+
+        const cx = ec.width * 0.78;
+        const cy = ec.height * 0.52;
+
+        // 神秘裂隙
+        ectx.strokeStyle = 'rgba(192, 132, 252, 0.9)';
+        ectx.lineWidth = 5;
+        ectx.beginPath();
+        ectx.arc(cx, cy, 48 + Math.sin(t * 4) * 6, 0, Math.PI * 2);
+        ectx.stroke();
+        ectx.fillStyle = 'rgba(129, 140, 248, 0.28)';
+        ectx.fill();
+
+        // 玩家與寵物由左向右行向神秘裂隙
+        const progress = Math.min(1, t / 3.2);
+        const px = ec.width * 0.16 + (cx - ec.width * 0.22) * progress;
+        const py = cy + Math.sin(t * 8) * 3;
+
+        // 玩家
+        ectx.fillStyle = '#e0f2fe';
+        ectx.fillRect(px - 12, py - 10, 24, 26);
+        ectx.fillStyle = '#ffe0bd';
+        ectx.beginPath(); ectx.arc(px, py - 22, 12, 0, Math.PI * 2); ectx.fill();
+
+        // 升級寵物
+        ectx.fillStyle = state.pet.color || '#38bdf8';
+        ectx.beginPath(); ectx.arc(px - 40, py - 2, 14, 0, Math.PI * 2); ectx.fill();
+
+        if (progress < 1) {
+          rafId = requestAnimationFrame(step);
+        } else {
+          cancelAnimationFrame(rafId);
+          document.getElementById('toBeContinuedBox').classList.remove('hidden');
+        }
+      }
+      rafId = requestAnimationFrame(step);
+
+      overlay.addEventListener('click', (e) => {
+        if (e.target && e.target.id === 'backToCampusBtn') {
+          cancelAnimationFrame(rafId);
+          overlay.remove();
+          state.cutsceneOpen = false;
+        }
+      });
+    }
+
+    document.getElementById('closeDialogueBtn').addEventListener('click', closeDialogue);
+    document.getElementById('dlgCancelBtn').addEventListener('click', closeDialogue);
 
     document.getElementById('startBtn').addEventListener('click', () => {
       state.started = true;
@@ -186,14 +380,15 @@
       document.getElementById('gameHud').classList.remove('hidden');
       document.getElementById('touchPad').classList.remove('hidden');
       document.getElementById('mapNameLabel').textContent = MAPS[state.mapId].name;
-      showToast('🏫 歡迎來到魔法寵物校園！行入發光傳送門前往秘境。');
+      showToast('🏫 歡迎來到魔法寵物校園！去搵各位老師領取委託吧。');
     });
 
     document.getElementById('interactBtn').addEventListener('click', interact);
     addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
       keys[k] = true;
-      if (state.started && (k === 'e' || k === ' ' || k === 'enter')) interact();
+      if (k === 'escape' && state.dialogueOpen) closeDialogue();
+      if (state.started && !state.dialogueOpen && !state.cutsceneOpen && (k === 'e' || k === ' ' || k === 'enter')) interact();
     });
     addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
@@ -226,7 +421,7 @@
 
       // 中央廣場圓形石台
       ctx.fillStyle = '#e7d5b5';
-      ctx.beginPath(); ctx.arc(900, 600, 170, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(900, 600, 175, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 5; ctx.stroke();
       ctx.restore();
     }
@@ -237,7 +432,7 @@
       last = ts;
       const map = MAPS[state.mapId];
 
-      if (state.started) {
+      if (state.started && !state.dialogueOpen && !state.cutsceneOpen) {
         if (state.portalCooldown > 0) state.portalCooldown -= dt;
 
         // 轉場動畫 (魔法陣淡入淡出)
@@ -329,7 +524,7 @@
           ctx.lineWidth = 4;
           ctx.beginPath(); ctx.arc(0, -10, 23, 0, Math.PI * 2); ctx.stroke();
         }
-        ctx.fillStyle = '#fde68a';
+        ctx.fillStyle = n.actionType === 'sanctuary' ? '#fef08a' : '#fde68a';
         ctx.beginPath(); ctx.arc(0, -10, 18, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3; ctx.stroke();
         ctx.font = 'bold 13px "Noto Sans TC", sans-serif';
@@ -344,9 +539,9 @@
       ctx.translate(state.player.x, state.player.y);
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
       ctx.beginPath(); ctx.ellipse(0, 16, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#e0f2fe'; // 校服白恤衫
+      ctx.fillStyle = '#e0f2fe';
       ctx.fillRect(-12, -10, 24, 24);
-      ctx.fillStyle = '#1e3a8a'; // 領呔/校裙褲
+      ctx.fillStyle = '#1e3a8a';
       ctx.fillRect(-12, 4, 24, 10);
       ctx.fillStyle = '#ffe0bd';
       ctx.beginPath(); ctx.arc(0, -20, 12, 0, Math.PI * 2); ctx.fill();
