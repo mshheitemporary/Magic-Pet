@@ -326,16 +326,11 @@
 
       // 小地圖
             // 小地圖
+            // 小地圖
       mctx.clearRect(0, 0, mini.width, mini.height);
-      mctx.fillStyle = map.bg; mctx.fillRect(0, 0, mini.width, mini.height);
-      const sx = mini.width / map.w, sy = mini.height / map.h;
-      map.portals.forEach((p) => { mctx.fillStyle = p.color; mctx.beginPath(); mctx.arc(p.x * sx, p.y * sy, 4, 0, Math.PI * 2); mctx.fill(); });
-      // 👇 加喺度：7 位老師／NPC 喺小地圖上嘅圓點
-      map.npcs.forEach((n) => {
-        mctx.fillStyle = n.color || '#fde68a';
-        mctx.beginPath(); mctx.arc(n.x * sx, n.y * sy, 2.8, 0, Math.PI * 2); mctx.fill();
-      });
+      // ... 新版本 ...
       mctx.fillStyle = '#ffffff'; mctx.beginPath(); mctx.arc(state.player.x * sx, state.player.y * sy, 3.5, 0, Math.PI * 2); mctx.fill();
+      // 👇 下面呢 6 行係多餘嘅重複舊碼，刪走佢就得
       mctx.clearRect(0, 0, mini.width, mini.height);
       mctx.fillStyle = map.bg; mctx.fillRect(0, 0, mini.width, mini.height);
       const sx = mini.width / map.w, sy = mini.height / map.h;
