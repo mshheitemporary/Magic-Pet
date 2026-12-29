@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>魔法寵物校園 - 多地圖 RPG 原型</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #161829; font-family: 'Noto Sans TC', sans-serif; }
+    canvas#gameCanvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+    .parchment { background: linear-gradient(180deg, #fff9ea 0%, #f5e6c4 100%); border: 4px solid #8a5a2b; box-shadow: 0 0 0 2px #d8b26e inset, 0 10px 25px rgba(0,0,0,0.55); color: #3d2410; }
+    .hud { background: rgba(24, 22, 42, 0.84); border: 2px solid #d4af37; box-shadow: 0 4px 16px rgba(0,0,0,0.45); backdrop-filter: blur(6px); }
+    .btn-gold { background: linear-gradient(180deg, #ffe08a 0%, #d49b27 100%); border: 2px solid #754a0e; color: #3b2004; box-shadow: 0 4px 0 #754a0e, 0 6px 14px rgba(0,0,0,0.35); transition: transform .08s, filter .15s; }
+    .btn-gold:hover { filter: brightness(1.06); }
+    .btn-gold:active { transform: translateY(3px); box-shadow: 0 1px 0 #754a0e; }
+    .dpad-btn { background: rgba(255,248,224,0.22); border: 2px solid rgba(212,175,55,0.65); color: #fff6d6; touch-action: none; }
+    .dpad-btn:active, .dpad-btn.active { background: rgba(212,175,55,0.55); }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 遊戲封面 (Title Screen) -->
+  <div id="titleScreen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-gradient-to-b from-[#2b1e4a]/95 via-[#3d2b56]/90 to-[#1e3a2f]/95">
+    <div class="parchment rounded-3xl p-6 sm:p-10 max-w-lg w-full text-center relative">
+      <div class="text-5xl sm:text-6xl mb-3">🏫✨🐾</div>
+      <h1 class="text-3xl sm:text-4xl font-black text-[#3d2108] tracking-wide">魔法寵物校園</h1>
+      <p class="mt-2 text-sm sm:text-base font-bold text-[#75491e]">探索七大秘境・回答問題集齊屬性寶石・收服可愛魔物與新服裝！</p>
+      <div class="mt-4 flex flex-wrap justify-center gap-2 text-xs font-black text-[#5c3614]">
+        <span class="px-2.5 py-1 rounded-full bg-red-200/80 border border-red-700/30">🔥 火山</span>
+        <span class="px-2.5 py-1 rounded-full bg-green-200/80 border border-green-700/30">🌿 草原</span>
+        <span class="px-2.5 py-1 rounded-full bg-sky-200/80 border border-sky-700/30">❄️ 冰封</span>
+        <span class="px-2.5 py-1 rounded-full bg-amber-200/80 border border-amber-700/30">🏰 城堡</span>
+        <span class="px-2.5 py-1 rounded-full bg-orange-200/80 border border-orange-700/30">🗿 巨人國</span>
+        <span class="px-2.5 py-1 rounded-full bg-yellow-200/80 border border-yellow-700/30">⛏️ 矮人國</span>
+        <span class="px-2.5 py-1 rounded-full bg-purple-200/80 border border-purple-700/30">👻 妖怪之地</span>
+      </div>
+      <button id="startBtn" class="btn-gold mt-7 rounded-2xl px-10 py-3.5 text-xl font-black w-full sm:w-auto">開始遊戲</button>
+    </div>
+  </div>
+
+  <!-- 頂部 HUD -->
+  <div id="gameHud" class="hidden fixed top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
+    <div class="hud rounded-2xl px-3.5 py-2 text-amber-100 pointer-events-auto">
+      <div class="text-xs text-amber-300 font-bold">當前地區</div>
+      <div id="mapNameLabel" class="font-black text-base sm:text-lg leading-tight">魔法寵物校園</div>
+    </div>
+
+    <div class="flex flex-col items-end gap-2 pointer-events-auto">
+      <!-- 屬性寶石欄 -->
+      <div class="hud rounded-2xl px-3 py-1.5 text-xs sm:text-sm font-black text-amber-100 flex flex-wrap justify-end gap-2">
+        <span title="火寶石">🔥<span id="gem-fire">0</span></span>
+        <span title="草寶石">🌿<span id="gem-grass">0</span></span>
+        <span title="冰寶石">❄️<span id="gem-ice">0</span></span>
+        <span title="光寶石">✨<span id="gem-light">0</span></span>
+        <span title="岩寶石">🗿<span id="gem-rock">0</span></span>
+        <span title="金寶石">🪙<span id="gem-gold">0</span></span>
+        <span title="暗寶石">🔮<span id="gem-dark">0</span></span>
+      </div>
+      <!-- 小地圖 -->
+      <div class="hud rounded-xl p-1 hidden sm:block">
+        <canvas id="minimap" width="144" height="96" class="rounded-lg block bg-[#111827]"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 互動提示 / Toast -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 hidden hud rounded-2xl px-4 py-2 text-amber-200 font-black text-sm shadow-xl"></div>
+
+  <!-- 虛擬操作掣 (iPad 適用) -->
+  <div id="touchPad" class="hidden fixed bottom-4 left-4 right-4 z-20 flex items-end justify-between pointer-events-none">
+    <div class="pointer-events-auto grid grid-cols-3 gap-1.5 w-32 h-32">
+      <div></div><button class="dpad-btn rounded-xl text-lg font-bold" data-dir="up">▲</button><div></div>
+      <button class="dpad-btn rounded-xl text-lg font-bold" data-dir="left">◀</button><div></div><button class="dpad-btn rounded-xl text-lg font-bold" data-dir="right">▶</button>
+      <div></div><button class="dpad-btn rounded-xl text-lg font-bold" data-dir="down">▼</button><div></div>
+    </div>
+    <button id="interactBtn" class="pointer-events-auto btn-gold rounded-full w-20 h-20 flex flex-col items-center justify-center font-black text-xs opacity-50">
+      <span class="text-xl">✨</span><span>互動</span>
+    </button>
+  </div>
+
+  <script>
+    // 地圖資料（之後可輕易獨立拆成 data/maps/*.json 用 fetch 載入）
+    const MAPS = {
+      campus: {
+        id: 'campus', name: '魔法寵物校園（主世界）', w: 1800, h: 1200,
+        bg: '#3b7a57', floor: '#4f916a', accent: '#fde68a',
+        spawn: { x: 900, y: 600 },
+        portals: [
+          { x: 320, y: 260, label: '烈焰火山', target: 'volcano', tx: 800, ty: 860, color: '#ef4444' },
+          { x: 640, y: 220, label: '翠綠大草原', target: 'grassland', tx: 800, ty: 860, color: '#22c55e' },
+          { x: 960, y: 220, label: '冰封之地', target: 'glacier', tx: 800, ty: 860, color: '#38bdf8' },
+          { x: 1280, y: 220, label: '皇家城堡', target: 'castle', tx: 800, ty: 860, color: '#f59e0b' },
+          { x: 320, y: 920, label: '巨人國', target: 'giant', tx: 800, ty: 860, color: '#ea580c' },
+          { x: 900, y: 960, label: '矮人國', target: 'dwarf', tx: 800, ty: 860, color: '#eab308' },
+          { x: 1480, y: 920, label: '妖怪之地', target: 'yokai', tx: 800, ty: 860, color: '#a855f7' }
+        ],
+        npcs: [
+          { x: 740, y: 540, name: '任務老師', role: '領取各大地區任務' },
+          { x: 1060, y: 540, name: '寵物兌換站', role: '用寶石換取寵物' },
+          { x: 900, y: 420, name: '校園服裝店', role: '購買新服裝造型' }
+        ]
+      },
+      volcano:   { id: 'volcano',   name: '烈焰火山',   w: 1600, h: 1000, bg: '#4a1d1f', floor: '#692a2c', accent: '#fb923c', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 320, ty: 340, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '火山守衛（待接題庫）', gem: 'fire' }] },
+      grassland: { id: 'grassland', name: '翠綠大草原', w: 1600, h: 1000, bg: '#2f6f3e', floor: '#469658', accent: '#86efac', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 640, ty: 300, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '草原精靈（待接題庫）', gem: 'grass' }] },
+      glacier:   { id: 'glacier',   name: '冰封之地',   w: 1600, h: 1000, bg: '#1e3a5f', floor: '#38bdf8', accent: '#e0f2fe', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 960, ty: 300, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '冰霜法師（待接題庫）', gem: 'ice' }] },
+      castle:    { id: 'castle',    name: '皇家城堡',   w: 1600, h: 1000, bg: '#4c3a2c', floor: '#7c6248', accent: '#fde68a', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 1280, ty: 300, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '城堡騎士（待接題庫）', gem: 'light' }] },
+      giant:     { id: 'giant',     name: '巨人國',     w: 1600, h: 1000, bg: '#4f3b28', floor: '#75583d', accent: '#fdba74', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 320, ty: 840, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '巨人長老（待接題庫）', gem: 'rock' }] },
+      dwarf:     { id: 'dwarf',     name: '矮人國',     w: 1600, h: 1000, bg: '#3b3524', floor: '#5c5236', accent: '#fef08a', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 900, ty: 880, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '矮人鐵匠（待接題庫）', gem: 'gold' }] },
+      yokai:     { id: 'yokai',     name: '妖怪之地',   w: 1600, h: 1000, bg: '#2e1a47', floor: '#4c2c73', accent: '#d8b4fe', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 1480, ty: 840, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '神秘妖怪（待接題庫）', gem: 'dark' }] }
+    };
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const mini = document.getElementById('minimap');
+    const mctx = mini.getContext('2d');
+
+    const state = {
+      started: false,
+      mapId: 'campus',
+      player: { x: 900, y: 600, speed: 290 },
+      cam: { x: 0, y: 0 },
+      gems: { fire: 0, grass: 0, ice: 0, light: 0, rock: 0, gold: 0, dark: 0 },
+      transition: { active: false, phase: 'in', alpha: 0, target: null, tx: 0, ty: 0 },
+      nearbyNpc: null,
+      portalCooldown: 0
+    };
+
+    const keys = {}, touch = { up: false, down: false, left: false, right: false };
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = innerWidth * dpr;
+      canvas.height = innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    addEventListener('resize', resize);
+    resize();
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2000);
+    }
+
+    function updateGemHUD() {
+      Object.keys(state.gems).forEach((k) => {
+        document.getElementById('gem-' + k).textContent = state.gems[k];
+      });
+    }
+
+    function startTransition(target, tx, ty) {
+      if (state.transition.active) return;
+      state.transition = { active: true, phase: 'out', alpha: 0, target, tx, ty };
+    }
+
+    function interact() {
+      if (!state.nearbyNpc) return;
+      const n = state.nearbyNpc;
+      if (n.gem) {
+        state.gems[n.gem]++;
+        updateGemHUD();
+        showToast(`✨ 測試互動：從「${n.name}」獲得 1 粒屬性寶石！`);
+      } else {
+        showToast(`💬 ${n.name}：${n.role}（功能待接入）`);
+      }
+    }
+
+    document.getElementById('startBtn').addEventListener('click', () => {
+      state.started = true;
+      document.getElementById('titleScreen').classList.add('hidden');
+      document.getElementById('gameHud').classList.remove('hidden');
+      document.getElementById('touchPad').classList.remove('hidden');
+      document.getElementById('mapNameLabel').textContent = MAPS[state.mapId].name;
+      showToast('🏫 歡迎來到魔法寵物校園！行入發光傳送門前往秘境。');
+    });
+
+    document.getElementById('interactBtn').addEventListener('click', interact);
+    addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (state.started && (k === 'e' || k === ' ' || k === 'enter')) interact();
+    });
+    addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+    document.querySelectorAll('.dpad-btn').forEach((btn) => {
+      const d = btn.dataset.dir;
+      const on = (e) => { e.preventDefault(); touch[d] = true; btn.classList.add('active'); };
+      const off = (e) => { e.preventDefault(); touch[d] = false; btn.classList.remove('active'); };
+      btn.addEventListener('touchstart', on, { passive: false });
+      btn.addEventListener('touchend', off, { passive: false });
+      btn.addEventListener('mousedown', on);
+      btn.addEventListener('mouseup', off);
+      btn.addEventListener('mouseleave', off);
+    });
+
+    let last = performance.now();
+    function loop(ts) {
+      const dt = Math.min(0.05, (ts - last) / 1000);
+      last = ts;
+      const map = MAPS[state.mapId];
+
+      if (state.started) {
+        if (state.portalCooldown > 0) state.portalCooldown -= dt;
+
+        // 轉場動畫 (魔法陣淡入淡出)
+        if (state.transition.active) {
+          if (state.transition.phase === 'out') {
+            state.transition.alpha += dt * 2.4;
+            if (state.transition.alpha >= 1) {
+              state.transition.alpha = 1;
+              state.mapId = state.transition.target;
+              state.player.x = state.transition.tx;
+              state.player.y = state.transition.ty;
+              state.portalCooldown = 0.8;
+              document.getElementById('mapNameLabel').textContent = MAPS[state.mapId].name;
+              state.transition.phase = 'in';
+            }
+          } else {
+            state.transition.alpha -= dt * 2.4;
+            if (state.transition.alpha <= 0) {
+              state.transition.alpha = 0;
+              state.transition.active = false;
+            }
+          }
+        } else {
+          // 移動
+          let dx = 0, dy = 0;
+          if (keys['w'] || keys['arrowup'] || touch.up) dy -= 1;
+          if (keys['s'] || keys['arrowdown'] || touch.down) dy += 1;
+          if (keys['a'] || keys['arrowleft'] || touch.left) dx -= 1;
+          if (keys['d'] || keys['arrowright'] || touch.right) dx += 1;
+          if (dx || dy) {
+            const len = Math.hypot(dx, dy);
+            state.player.x = Math.max(40, Math.min(map.w - 40, state.player.x + (dx / len) * state.player.speed * dt));
+            state.player.y = Math.max(40, Math.min(map.h - 40, state.player.y + (dy / len) * state.player.speed * dt));
+          }
+
+          // 傳送門偵測
+          if (state.portalCooldown <= 0) {
+            for (const p of map.portals) {
+              if (Math.hypot(state.player.x - p.x, state.player.y - p.y) < 42) {
+                startTransition(p.target, p.tx, p.ty);
+                break;
+              }
+            }
+          }
+
+          // 附近 NPC 偵測
+          state.nearbyNpc = map.npcs.find((n) => Math.hypot(state.player.x - n.x, state.player.y - n.y) < 85) || null;
+          document.getElementById('interactBtn').style.opacity = state.nearbyNpc ? '1' : '0.45';
+        }
+
+        // 鏡頭
+        state.cam.x = Math.max(0, Math.min(map.w - innerWidth, state.player.x - innerWidth / 2));
+        state.cam.y = Math.max(0, Math.min(map.h - innerHeight, state.player.y - innerHeight / 2));
+      }
+
+      // 繪製世界
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      ctx.save();
+      ctx.translate(-state.cam.x, -state.cam.y);
+
+      ctx.fillStyle = map.bg;
+      ctx.fillRect(0, 0, map.w, map.h);
+      ctx.fillStyle = map.floor;
+      ctx.beginPath(); ctx.roundRect(80, 80, map.w - 160, map.h - 160, 48); ctx.fill();
+
+      // 傳送門
+      map.portals.forEach((p) => {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(0, 0, 36 + Math.sin(ts * 0.005) * 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = p.color + '44';
+        ctx.fill();
+        ctx.font = 'bold 14px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fff';
+        ctx.fillText(p.label, 0, -48);
+        ctx.restore();
+      });
+
+      // NPC（佔位）
+      map.npcs.forEach((n) => {
+        ctx.save();
+        ctx.translate(n.x, n.y);
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath(); ctx.arc(0, -10, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.font = 'bold 13px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fff';
+        ctx.fillText(n.name, 0, 26);
+        ctx.restore();
+      });
+
+      // 玩家（普通校服學生佔位）
+      ctx.save();
+      ctx.translate(state.player.x, state.player.y);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath(); ctx.ellipse(0, 16, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e0f2fe'; // 校服白恤衫
+      ctx.fillRect(-12, -10, 24, 24);
+      ctx.fillStyle = '#1e3a8a'; // 領呔/校裙褲
+      ctx.fillRect(-12, 4, 24, 10);
+      ctx.fillStyle = '#ffe0bd';
+      ctx.beginPath(); ctx.arc(0, -20, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+
+      // 小地圖
+      mctx.clearRect(0, 0, mini.width, mini.height);
+      mctx.fillStyle = map.bg; mctx.fillRect(0, 0, mini.width, mini.height);
+      const sx = mini.width / map.w, sy = mini.height / map.h;
+      map.portals.forEach((p) => { mctx.fillStyle = p.color; mctx.beginPath(); mctx.arc(p.x * sx, p.y * sy, 4, 0, Math.PI * 2); mctx.fill(); });
+      mctx.fillStyle = '#ffffff'; mctx.beginPath(); mctx.arc(state.player.x * sx, state.player.y * sy, 3.5, 0, Math.PI * 2); mctx.fill();
+
+      // 魔法陣黑幕淡入淡出轉場
+      if (state.transition.active) {
+        ctx.fillStyle = `rgba(16, 12, 32, ${state.transition.alpha})`;
+        ctx.fillRect(0, 0, innerWidth, innerHeight);
+        ctx.save();
+        ctx.translate(innerWidth / 2, innerHeight / 2);
+        ctx.rotate(ts * 0.004);
+        ctx.strokeStyle = `rgba(253, 224, 71, ${state.transition.alpha})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 0, 90 + (1 - state.transition.alpha) * 120, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
