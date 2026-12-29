@@ -99,10 +99,19 @@
           { x: 1480, y: 920, label: '妖怪之地', target: 'yokai', tx: 800, ty: 860, color: '#a855f7' }
         ],
         npcs: [
-          { x: 740, y: 540, name: '任務老師', role: '領取各大地區任務' },
-          { x: 1060, y: 540, name: '寵物兌換站', role: '用寶石換取寵物' },
-          { x: 900, y: 420, name: '校園服裝店', role: '購買新服裝造型' }
-        ]
+  // 7 位地區任務老師（散佈主地圖不同角落）
+  { x: 430,  y: 360, name: '火炎老師', role: '烈焰火山委託', targetMap: 'volcano',   gem: 'fire',  color: '#ef4444' },
+  { x: 720,  y: 330, name: '青草老師', role: '翠綠大草原委託', targetMap: 'grassland', gem: 'grass', color: '#22c55e' },
+  { x: 1080, y: 330, name: '寒冰老師', role: '冰封之地委託', targetMap: 'glacier',   gem: 'ice',   color: '#38bdf8' },
+  { x: 1380, y: 380, name: '聖光老師', role: '皇家城堡委託', targetMap: 'castle',    gem: 'light', color: '#f59e0b' },
+  { x: 450,  y: 840, name: '巨石老師', role: '巨人國委託', targetMap: 'giant',     gem: 'rock',  color: '#ea580c' },
+  { x: 900,  y: 860, name: '鍛造老師', role: '矮人國委託', targetMap: 'dwarf',     gem: 'gold',  color: '#eab308' },
+  { x: 1360, y: 840, name: '幽影老師', role: '妖怪之地委託', targetMap: 'yokai',     gem: 'dark',  color: '#a855f7' },
+
+  // 校園功能建築／NPC
+  { x: 760,  y: 600, name: '寵物兌換站', role: '用寶石換取寵物' },
+  { x: 1040, y: 600, name: '校園服裝店', role: '購買新服裝造型' }
+]
       },
       volcano:   { id: 'volcano',   name: '烈焰火山',   w: 1600, h: 1000, bg: '#4a1d1f', floor: '#692a2c', accent: '#fb923c', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 320, ty: 340, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '火山守衛（待接題庫）', gem: 'fire' }] },
       grassland: { id: 'grassland', name: '翠綠大草原', w: 1600, h: 1000, bg: '#2f6f3e', floor: '#469658', accent: '#86efac', spawn: { x: 800, y: 820 }, portals: [{ x: 800, y: 930, label: '返回校園', target: 'campus', tx: 640, ty: 300, color: '#fde047' }], npcs: [{ x: 800, y: 420, name: '草原精靈（待接題庫）', gem: 'grass' }] },
@@ -159,13 +168,12 @@
       state.transition = { active: true, phase: 'out', alpha: 0, target, tx, ty };
     }
 
-    function interact() {
+        function interact() {
       if (!state.nearbyNpc) return;
       const n = state.nearbyNpc;
       if (n.gem) {
-        state.gems[n.gem]++;
-        updateGemHUD();
-        showToast(`✨ 測試互動：從「${n.name}」獲得 1 粒屬性寶石！`);
+        state.activeQuest = { teacher: n.name, targetMap: n.targetMap, gem: n.gem };
+        showToast(`📜 已接取「${n.name}」委託：前往${MAPS[n.targetMap].name}收集寶石！`);
       } else {
         showToast(`💬 ${n.name}：${n.role}（功能待接入）`);
       }
@@ -317,6 +325,17 @@
       ctx.restore();
 
       // 小地圖
+            // 小地圖
+      mctx.clearRect(0, 0, mini.width, mini.height);
+      mctx.fillStyle = map.bg; mctx.fillRect(0, 0, mini.width, mini.height);
+      const sx = mini.width / map.w, sy = mini.height / map.h;
+      map.portals.forEach((p) => { mctx.fillStyle = p.color; mctx.beginPath(); mctx.arc(p.x * sx, p.y * sy, 4, 0, Math.PI * 2); mctx.fill(); });
+      // 👇 加喺度：7 位老師／NPC 喺小地圖上嘅圓點
+      map.npcs.forEach((n) => {
+        mctx.fillStyle = n.color || '#fde68a';
+        mctx.beginPath(); mctx.arc(n.x * sx, n.y * sy, 2.8, 0, Math.PI * 2); mctx.fill();
+      });
+      mctx.fillStyle = '#ffffff'; mctx.beginPath(); mctx.arc(state.player.x * sx, state.player.y * sy, 3.5, 0, Math.PI * 2); mctx.fill();
       mctx.clearRect(0, 0, mini.width, mini.height);
       mctx.fillStyle = map.bg; mctx.fillRect(0, 0, mini.width, mini.height);
       const sx = mini.width / map.w, sy = mini.height / map.h;
